@@ -125,6 +125,62 @@ CONSULTAS = [
       }
     }
     """),
+  ("2.6. Mapeo de Rivalidades y Marcaciones", """
+    query duelos($equipo: string) {
+      var(func: eq(team_id, $equipo))
+        @filter(type(Team)) {
+        integrantes as ~belongs
+      }
+
+      rivalidades(func: uid(integrantes))
+        @filter(type(Player)) {
+        uid
+        player_id
+        name
+
+        faced_in_duel
+          @facets(duels_won, matches_faced) {
+          uid
+          player_id
+          name
+          belongs {
+            team_id
+            team_name
+          }
+        }
+      }
+    }
+    """),
+
+  ("2.7. Correlación Causal de Lesiones", """
+    {
+      correlacion_lesiones(func: type(Player))
+        @filter(has(suffered_injury)) {
+        uid
+        player_id
+        name
+        status
+
+        belongs {
+          team_id
+          team_name
+        }
+
+        suffered_injury @facets(match_id, injury_date, days_out) {
+          uid
+          injury_id
+          name
+          severity
+          recovery_days
+        }
+
+        played_in @facets(starter, minutes_played) {
+          match_id
+          date
+        }
+      }
+    }
+    """),
 ]
 
 
@@ -132,7 +188,7 @@ CONSULTAS = [
 def run_dgraph_queries(consulta="todas", jugador="p_01", equipo="t_01", minimo=3):
     if minimo < 1:
         raise ValueError("El minimo de jugadores debe ser al menos 1.")
-    codes = ["2.1", "2.2", "2.3", "2.4", "2.5"]
+    codes = ["2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7"]
     if consulta != "todas" and consulta not in codes:
         raise ValueError("Consulta Dgraph desconocida.")
     selected = range(len(CONSULTAS)) if consulta == "todas" else [codes.index(consulta)]
@@ -142,7 +198,7 @@ def run_dgraph_queries(consulta="todas", jugador="p_01", equipo="t_01", minimo=3
             variables = {}
             if index == 2:
                 variables = {"$jugador": jugador}
-            elif index == 3:
+            elif index in (3,5):
                 variables = {"$equipo": equipo}
             elif index == 4:
                 variables = {"$equipo": equipo, "$minimo": str(minimo)}
@@ -159,18 +215,18 @@ def run_dgraph_queries(consulta="todas", jugador="p_01", equipo="t_01", minimo=3
 
 def ask_and_run(code):
     jugador = ask_text("ID del jugador", "p_01") if code in ("2.3", "todas") else "p_01"
-    equipo = ask_text("ID del equipo", "t_01") if code in ("2.4", "2.5", "todas") else "t_01"
+    equipo = ask_text("ID del equipo", "t_01") if code in ("2.4", "2.5", "2.6", "todas") else "t_01"
     minimo = ask_int("Minimo de jugadores", 3, 1) if code in ("2.5", "todas") else 3
     run_dgraph_queries(code, jugador, equipo, minimo)
 
 
 def menu():
-    codes = ["2.1", "2.2", "2.3", "2.4", "2.5"]
+    codes = ["2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7"]
     actions = {
         str(index + 1): (title, lambda code=code: ask_and_run(code))
         for index, (code, (title, _)) in enumerate(zip(codes, CONSULTAS))
     }
-    actions["6"] = ("Ejecutar las cinco consultas", lambda: ask_and_run("todas"))
+    actions["8"] = ("Ejecutar las siete consultas", lambda: ask_and_run("todas"))
     print("Partidos, pases y agencias del dataset son simulados.")
     print("2.5 encuentra coincidencias en victorias como aproximacion para estudiar alineaciones.")
     run_menu("DGRAPH - CONSULTAS", actions)
@@ -180,7 +236,7 @@ def main():
     parser = argparse.ArgumentParser(description="Consultas Dgraph de Scouts")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--menu", action="store_true")
-    mode.add_argument("--consulta", choices=["todas", "2.1", "2.2", "2.3", "2.4", "2.5"])
+    mode.add_argument("--consulta", choices=["todas", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7"])
     parser.add_argument("--jugador", default="p_01")
     parser.add_argument("--equipo", default="t_01")
     parser.add_argument("--minimo", type=int, default=3)

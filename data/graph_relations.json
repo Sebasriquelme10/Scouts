@@ -47,7 +47,24 @@
       "is_simulated": true
     }
   ],
-  "injuries": [],
+  "injuries": [{
+      "injury_id": "inj_01",
+      "name": "Desgarro muscular en isquiotibiales",
+      "severity": "Moderada",
+      "recovery_days": 21
+    },
+    {
+      "injury_id": "inj_02",
+      "name": "Esguince de tobillo grado II",
+      "severity": "Leve",
+      "recovery_days": 14
+    },
+    {
+      "injury_id": "inj_03",
+      "name": "Sobrecarga muscular en gemelo",
+      "severity": "Leve",
+      "recovery_days": 10
+    }],
   "belongs": [
     {
       "player_id": "p_01",
@@ -3728,5 +3745,25 @@
       "is_simulated": true
     }
   ],
-  "player_injuries": []
+  "player_injuries": [{
+      "player_id": "p_01",
+      "injury_id": "inj_01",
+      "match_id": "m_01",
+      "injury_date": "2026-11-01T20:00:00Z",
+      "days_out": 21
+    },
+    {
+      "player_id": "p_05",
+      "injury_id": "inj_02",
+      "match_id": "m_02",
+      "injury_date": "2026-11-02T20:00:00Z",
+      "days_out": 14
+    },
+    {
+      "player_id": "p_09",
+      "injury_id": "inj_03",
+      "match_id": "m_03",
+      "injury_date": "2026-11-03T20:00:00Z",
+      "days_out": 10
+    }]
 }
