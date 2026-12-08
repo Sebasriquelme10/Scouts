@@ -30,6 +30,12 @@ belongs: [uid] @reverse .
 played_in: [uid] @reverse .
 represented_by: [uid] @reverse .
 passed_to: [uid] .
+injury_id: string @index(exact) .
+severity: string @index(exact) .
+recovery_days: int .
+
+faced_in_duel: [uid] @reverse .
+suffered_injury: [uid] @reverse .
 
 type Player {
     player_id
@@ -42,6 +48,8 @@ type Player {
     played_in
     represented_by
     passed_to
+    faced_in_duel
+    suffered_injury
 }
 
 type Team {
@@ -62,6 +70,13 @@ type Agent {
     agent_id
     name
     country
+}
+
+type Injury {
+    injury_id
+    name
+    severity
+    recovery_days
 }
 """
 
@@ -189,6 +204,17 @@ def populate_dgraph():
             "country": agent.get("country", ""),
         })
 
+    #Catálogo de lesiones.
+    for injury in relations_raw.get("injuries", []):
+        mutations.append({
+            "uid": f"_:{injury['injury_id']}",
+            "dgraph.type": "Injury",
+            "injury_id": injury["injury_id"],
+            "name": injury["name"],
+            "severity": injury.get("severity", ""),
+            "recovery_days": int(injury.get("recovery_days", 0)),
+        })
+        
     # Relación jugador-equipo.
     belongs_by_player = {}
 
@@ -236,6 +262,39 @@ def populate_dgraph():
             "passed_to|successful_passes_count": total,
         })
 
+    # Acumular duelos individuales por pareja de jugadores.
+    duel_totals = {}
+
+    for edge in relations_raw.get("faced_in_duel", []):
+        pair = (
+            edge["player_a_id"],
+            edge["player_b_id"],
+        )
+        current = duel_totals.get(pair, {"duels_won": 0, "matches_faced": 0})
+        current["duels_won"] += int(edge.get("duels_won", 0))
+        current["matches_faced"] += 1
+        duel_totals[pair] = current
+
+    duels_by_player = {}
+
+    for (player_id, opponent_id), stats in duel_totals.items():
+        duels_by_player.setdefault(player_id, []).append({
+            "uid": f"_:{opponent_id}",
+            "faced_in_duel|duels_won": stats["duels_won"],
+            "faced_in_duel|matches_faced": stats["matches_faced"],
+        })
+
+    # Relación jugador-lesión.
+    injuries_by_player = {}
+
+    for pi in relations_raw.get("player_injuries", []):
+        injuries_by_player.setdefault(pi["player_id"], []).append({
+            "uid": f"_:{pi['injury_id']}",
+            "suffered_injury|match_id": pi.get("match_id", ""),
+            "suffered_injury|injury_date": pi.get("injury_date", ""),
+            "suffered_injury|days_out": int(pi.get("days_out", 0)),
+        })
+
     # Jugadores y todas sus relaciones.
     for player in players_raw:
         pid = player["player_id"]
@@ -269,6 +328,11 @@ def populate_dgraph():
         if pid in passes_by_player:
             player_node["passed_to"] = passes_by_player[pid]
 
+        if pid in duels_by_player:
+            player_node["faced_in_duel"] = duels_by_player[pid]
+
+        if pid in injuries_by_player:
+            player_node["suffered_injury"] = injuries_by_player[pid]
         mutations.append(player_node)
 
     client_stub, client = get_client()
